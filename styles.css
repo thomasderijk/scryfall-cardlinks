@@ -24,3 +24,8 @@ If your plugin does not need CSS, delete this file.
   border-radius: 6px;
   font-weight: bold;
 }
+
+.mtg-hide-brackets {
+  font-size: 0;
+  opacity: 0;
+}

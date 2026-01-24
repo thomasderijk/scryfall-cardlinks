@@ -82,7 +82,7 @@ export class CardViewPluginValue implements PluginValue {
 							builder.add(
 								node.from - 1,
 								startOfName,
-								Decoration.replace({})
+								Decoration.mark({ class: "mtg-hide-brackets" })
 							);
 						}
 
@@ -128,7 +128,7 @@ export class CardViewPluginValue implements PluginValue {
 							builder.add(
 								endOfName,
 								node.to + 1,
-								Decoration.replace({})
+								Decoration.mark({ class: "mtg-hide-brackets" })
 							);
 						}
 					}
