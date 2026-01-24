@@ -1,6 +1,7 @@
 import { Plugin } from "obsidian";
 import { MTGCardLinksSettings, MTGCardLinksSettingsTab } from "./settings";
 import { viewPlugin } from "./view-plugin";
+import { renderDeckView } from "./deck-view";
 
 export class MTGCardLinksPlugin extends Plugin {
 	settings: MTGCardLinksSettings;
@@ -9,6 +10,14 @@ export class MTGCardLinksPlugin extends Plugin {
 		await this.loadSettings();
 
 		this.registerEditorExtension(viewPlugin(this.settings));
+
+		// Register deck view code block processor
+		this.registerMarkdownCodeBlockProcessor(
+			"mtg-deck",
+			async (source, el, ctx) => {
+				await renderDeckView(source, el, this.settings);
+			}
+		);
 
 		this.addSettingTab(new MTGCardLinksSettingsTab(this.app, this));
 	}

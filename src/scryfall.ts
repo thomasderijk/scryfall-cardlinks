@@ -3,6 +3,11 @@ import { requestUrl } from "obsidian";
 
 export type ScryfallCard = {
 	name: string;
+	oracle_id: string;
+	mana_cost?: string;
+	oracle_text?: string;
+	type_line?: string;
+	oracle_tags?: string[];
 	scryfall_uri: string;
 	related_uris: {
 		edhrec: string;
@@ -29,6 +34,9 @@ export type ScryfallCard = {
 		image_uris: {
 			normal: string;
 		};
+		mana_cost?: string;
+		oracle_text?: string;
+		type_line?: string;
 	}[];
 };
 
@@ -37,6 +45,45 @@ const scryfallApiUris: {[key: string]: string} = {
 	singleCard: `${scryfallApiBase}/cards`,
 	cardsNamed: `${scryfallApiBase}/cards/named`,
 };
+
+type TaggerData = {
+	taggings: Array<{
+		tag_type: string;
+		name: string;
+		votes_up: number;
+		votes_down: number;
+	}>;
+};
+
+export const getScryfallTags = moize.promise(
+	async (oracleId: string): Promise<string[]> => {
+		try {
+			const url = `https://tagger.scryfall.com/card/${oracleId}`;
+			const response = await requestUrl(url);
+
+			if (response.status === 200) {
+				const data: TaggerData = response.json;
+				// Filter for oracle tags only (functional tags)
+				// Sort by net votes (up - down) and return top 2
+				return data.taggings
+					.filter(t => t.tag_type === 'ORACLE')
+					.sort((a, b) => {
+						const aScore = a.votes_up - a.votes_down;
+						const bScore = b.votes_up - b.votes_down;
+						return bScore - aScore;
+					})
+					.slice(0, 2)  // Only top 2 tags
+					.map(t => t.name);
+			}
+		} catch (e) {
+			// Tags are optional, fail silently
+		}
+		return [];
+	},
+	{
+		maxSize: 2000,
+	}
+);
 
 export const getScryfallCard = moize.promise(
 	async (name: string): Promise<ScryfallCard | null> => {

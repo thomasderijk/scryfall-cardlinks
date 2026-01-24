@@ -7,6 +7,8 @@ If your plugin does not need CSS, delete this file.
 
 */
 
+/* Mana symbols using Scryfall SVGs */
+
 .scryfall_hover {
   position: fixed;
   z-index: 99;
@@ -30,4 +32,75 @@ If your plugin does not need CSS, delete this file.
   font-size: 0 !important;
   line-height: 0 !important;
   visibility: hidden;
+}
+
+/* Deck view styles */
+.mtg-deck-view {
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+  max-width: none !important;
+  width: 100%;
+}
+
+.mtg-deck-row {
+  display: inline;
+  line-height: var(--line-height-normal);
+}
+
+.mtg-deck-row::after {
+  content: "\a";
+  white-space: pre;
+}
+
+.mtg-deck-name {
+  cursor: pointer;
+  color: var(--link-color);
+  text-decoration: none;
+}
+
+.mtg-deck-name:hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+.mtg-deck-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 8px;
+}
+
+.mana-icon {
+  width: 1.2em;
+  height: 1.2em;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.mtg-deck-type {
+  color: var(--text-muted);
+  margin-left: 8px;
+}
+
+.mtg-deck-tag {
+  color: var(--text-accent);
+  margin-left: 8px;
+}
+
+.mtg-deck-type-header {
+  display: block;
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.mtg-deck-type-header:first-child {
+  margin-top: 0;
+}
+
+.mtg-deck-row-error {
+  color: var(--text-error);
+  display: block;
 }
