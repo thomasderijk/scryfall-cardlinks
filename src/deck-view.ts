@@ -138,7 +138,8 @@ export async function renderDeckView(
 		const typeLine = card.type_line || card.card_faces?.[0]?.type_line || "";
 		const cardType = getCardType(typeLine);
 
-		// Oracle tags not available via public API
+		// Oracle tags - Tagger API is not publicly available (returns 404)
+		// TODO: Find alternative API for card tags
 		const oracleTags: string[] = [];
 
 		cardDataList.push({

@@ -64,7 +64,7 @@ export const getScryfallTags = moize.promise(
 			if (response.status === 200) {
 				const data: TaggerData = response.json;
 				// Filter for oracle tags only (functional tags)
-				// Sort by net votes (up - down) and return top 2
+				// Sort by net votes (up - down) and return top 3
 				return data.taggings
 					.filter(t => t.tag_type === 'ORACLE')
 					.sort((a, b) => {
@@ -72,11 +72,12 @@ export const getScryfallTags = moize.promise(
 						const bScore = b.votes_up - b.votes_down;
 						return bScore - aScore;
 					})
-					.slice(0, 2)  // Only top 2 tags
+					.slice(0, 3)  // Top 3 tags
 					.map(t => t.name);
 			}
 		} catch (e) {
 			// Tags are optional, fail silently
+			console.log('Tagger API error for oracle_id', oracleId, ':', e);
 		}
 		return [];
 	},
