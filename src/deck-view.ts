@@ -44,6 +44,7 @@ function getCardType(typeLine: string): string {
 	// Order matters - check more specific types first
 	if (lowerType.includes("creature")) return "Creature";
 	if (lowerType.includes("planeswalker")) return "Planeswalker";
+	if (lowerType.includes("battle")) return "Battle";
 	if (lowerType.includes("artifact")) return "Artifact";
 	if (lowerType.includes("enchantment")) return "Enchantment";
 	if (lowerType.includes("instant")) return "Instant";
@@ -61,6 +62,7 @@ function getSimplifiedType(typeLine: string): string {
 	// Return just the main card type
 	if (lowerType.includes("creature")) return "Creature";
 	if (lowerType.includes("planeswalker")) return "Planeswalker";
+	if (lowerType.includes("battle")) return "Battle";
 	if (lowerType.includes("artifact")) return "Artifact";
 	if (lowerType.includes("enchantment")) return "Enchantment";
 	if (lowerType.includes("instant")) return "Instant";
@@ -77,6 +79,7 @@ type CardData = {
 	typeLine: string;
 	cardType: string;
 	oracleTags: string[];
+	customTag?: string;
 };
 
 export async function renderDeckView(
@@ -103,7 +106,8 @@ export async function renderDeckView(
 	}
 
 	const cardText = lines.join('\n');
-	const cardNameRegex = /\[([^\]]+)\]/g;
+	// Updated regex to capture optional custom tag: [CardName]=tag
+	const cardNameRegex = /\[([^\]]+)\](?:=([a-zA-Z0-9_-]+))?/g;
 	const matches = [...cardText.matchAll(cardNameRegex)];
 
 	if (matches.length === 0) {
@@ -116,6 +120,7 @@ export async function renderDeckView(
 
 	for (const match of matches) {
 		const cardName = match[1];
+		const customTag = match[2]; // Capture custom tag like "commander"
 		const card = await getScryfallCard(cardName.toLowerCase());
 
 		if (!card) {
@@ -140,21 +145,26 @@ export async function renderDeckView(
 			manaCost,
 			typeLine,
 			cardType,
-			oracleTags
+			oracleTags,
+			customTag
 		});
 	}
 
-	// Sort cards if requested
+	// Separate commander cards from regular cards
+	const commanderCards = cardDataList.filter(c => c.customTag === 'commander');
+	const regularCards = cardDataList.filter(c => c.customTag !== 'commander');
+
+	// Sort regular cards if requested
 	if (sortBy === 'type') {
-		const typeOrder = ['Creature', 'Planeswalker', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Land', 'Other'];
-		cardDataList.sort((a, b) => {
+		const typeOrder = ['Planeswalker', 'Creature', 'Sorcery', 'Instant', 'Artifact', 'Enchantment', 'Battle', 'Land', 'Other'];
+		regularCards.sort((a, b) => {
 			const aIndex = typeOrder.indexOf(a.cardType);
 			const bIndex = typeOrder.indexOf(b.cardType);
 			return aIndex - bIndex;
 		});
 	} else if (sortBy === 'tag') {
 		// Sort by grouping cards with same tags together
-		cardDataList.sort((a, b) => {
+		regularCards.sort((a, b) => {
 			// Group by primary tag (first tag)
 			const aTag = a.oracleTags[0] || 'zzz-no-tag';
 			const bTag = b.oracleTags[0] || 'zzz-no-tag';
@@ -162,14 +172,18 @@ export async function renderDeckView(
 		});
 	}
 
+	// Combine: commanders first, then regular cards
+	const sortedCardList = [...commanderCards, ...regularCards];
+
 	// Create container
 	const container = el.createDiv({ cls: "mtg-deck-view" });
 
-	// Render cards
+	// Render cards with numbering
 	let currentType = '';
 	let currentTag = '';
+	let cardNumber = 0;
 
-	for (const { name, card, manaCost, typeLine, cardType, oracleTags } of cardDataList) {
+	for (const { name, card, manaCost, typeLine, cardType, oracleTags, customTag } of sortedCardList) {
 		// Add type header if sorting by type
 		if (sortBy === 'type' && cardType !== currentType) {
 			currentType = cardType;
@@ -189,6 +203,13 @@ export async function renderDeckView(
 		const row = container.createDiv({ cls: "mtg-deck-row" });
 		const id = nanoid();
 
+		// Card number (00-99)
+		const numberStr = cardNumber.toString().padStart(2, '0');
+		row.createEl("span", {
+			cls: "mtg-deck-number",
+			text: `${numberStr} `
+		});
+
 		// Card name (clickable/hoverable)
 		const nameEl = row.createEl("a", {
 			cls: "mtg-deck-name",
@@ -198,6 +219,8 @@ export async function renderDeckView(
 				href: "#"
 			}
 		});
+
+		cardNumber++;
 
 		// Setup hover functionality
 		const width = 448 * settings.imageSize;

@@ -53,6 +53,12 @@ If your plugin does not need CSS, delete this file.
   white-space: pre;
 }
 
+.mtg-deck-number {
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
 .mtg-deck-name {
   cursor: pointer;
   color: var(--link-color);
