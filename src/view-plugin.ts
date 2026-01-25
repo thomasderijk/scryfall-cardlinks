@@ -7,7 +7,7 @@ import {
 	PluginValue,
 	ViewUpdate,
 } from "@codemirror/view";
-import { CardWidget } from "./card-widget";
+import { CardWidget, CardInfoWidget } from "./card-widget";
 import { nanoid } from "nanoid";
 import { MTGCardLinksSettings } from "./settings";
 import { ViewPlugin } from "@codemirror/view";
@@ -129,6 +129,18 @@ export class CardViewPluginValue implements PluginValue {
 								endOfName,
 								node.to + 1,
 								Decoration.mark({ class: "mtg-hide-brackets" })
+							);
+
+							// Add inline card info widget after closing bracket
+							builder.add(
+								node.to + 1,
+								node.to + 1,
+								Decoration.widget({
+									widget: new CardInfoWidget(
+										name.slice(plugin.settings.requiredPrefix.length)
+									),
+									side: 1, // Position after the closing bracket
+								})
 							);
 						}
 					}

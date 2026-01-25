@@ -100,3 +100,10 @@ If your plugin does not need CSS, delete this file.
   color: var(--text-error);
   display: block;
 }
+
+/* Inline card info widget */
+.mtg-card-info {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}

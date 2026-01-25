@@ -126,6 +126,85 @@ export function createPriceString(
 	return priceStrings.filter((s) => s != "").join(settings.currencySeparator);
 }
 
+// Helper function to parse mana symbols for inline display
+function parseManaSymbols(manaCost: string): string {
+	if (!manaCost) return "";
+	const svgBase = 'https://svgs.scryfall.io/card-symbols/';
+	return manaCost
+		.replace(/\{W\}/g, `<img src="${svgBase}W.svg" class="mana-icon" alt="W" title="White">`)
+		.replace(/\{U\}/g, `<img src="${svgBase}U.svg" class="mana-icon" alt="U" title="Blue">`)
+		.replace(/\{B\}/g, `<img src="${svgBase}B.svg" class="mana-icon" alt="B" title="Black">`)
+		.replace(/\{R\}/g, `<img src="${svgBase}R.svg" class="mana-icon" alt="R" title="Red">`)
+		.replace(/\{G\}/g, `<img src="${svgBase}G.svg" class="mana-icon" alt="G" title="Green">`)
+		.replace(/\{C\}/g, `<img src="${svgBase}C.svg" class="mana-icon" alt="C" title="Colorless">`)
+		.replace(/\{(\d+)\}/g, `<img src="${svgBase}$1.svg" class="mana-icon" alt="$1" title="$1">`)
+		.replace(/\{X\}/g, `<img src="${svgBase}X.svg" class="mana-icon" alt="X" title="X">`)
+		.replace(/\{T\}/g, `<img src="${svgBase}T.svg" class="mana-icon" alt="T" title="Tap">`)
+		.replace(/\{W\/U\}/g, `<img src="${svgBase}WU.svg" class="mana-icon" alt="W/U" title="White/Blue">`)
+		.replace(/\{W\/B\}/g, `<img src="${svgBase}WB.svg" class="mana-icon" alt="W/B" title="White/Black">`)
+		.replace(/\{U\/B\}/g, `<img src="${svgBase}UB.svg" class="mana-icon" alt="U/B" title="Blue/Black">`)
+		.replace(/\{U\/R\}/g, `<img src="${svgBase}UR.svg" class="mana-icon" alt="U/R" title="Blue/Red">`)
+		.replace(/\{B\/R\}/g, `<img src="${svgBase}BR.svg" class="mana-icon" alt="B/R" title="Black/Red">`)
+		.replace(/\{B\/G\}/g, `<img src="${svgBase}BG.svg" class="mana-icon" alt="B/G" title="Black/Green">`)
+		.replace(/\{R\/G\}/g, `<img src="${svgBase}RG.svg" class="mana-icon" alt="R/G" title="Red/Green">`)
+		.replace(/\{R\/W\}/g, `<img src="${svgBase}RW.svg" class="mana-icon" alt="R/W" title="Red/White">`)
+		.replace(/\{G\/W\}/g, `<img src="${svgBase}GW.svg" class="mana-icon" alt="G/W" title="Green/White">`)
+		.replace(/\{G\/U\}/g, `<img src="${svgBase}GU.svg" class="mana-icon" alt="G/U" title="Green/Blue">`)
+		.replace(/\{2\/W\}/g, `<img src="${svgBase}2W.svg" class="mana-icon" alt="2/W" title="2/White">`)
+		.replace(/\{2\/U\}/g, `<img src="${svgBase}2U.svg" class="mana-icon" alt="2/U" title="2/Blue">`)
+		.replace(/\{2\/B\}/g, `<img src="${svgBase}2B.svg" class="mana-icon" alt="2/B" title="2/Black">`)
+		.replace(/\{2\/R\}/g, `<img src="${svgBase}2R.svg" class="mana-icon" alt="2/R" title="2/Red">`)
+		.replace(/\{2\/G\}/g, `<img src="${svgBase}2G.svg" class="mana-icon" alt="2/G" title="2/Green">`);
+}
+
+// Widget that displays mana cost inline (non-editable)
+export class CardInfoWidget extends WidgetType {
+	constructor(public name: string) {
+		super();
+	}
+
+	toDOM(): HTMLElement {
+		const span = document.createElement("span");
+		span.className = "mtg-card-info";
+		span.contentEditable = "false"; // Make it non-editable
+		span.style.display = "inline-flex";
+		span.style.alignItems = "center";
+		span.style.marginLeft = "4px";
+		span.style.pointerEvents = "none"; // Make completely non-interactive
+
+		getScryfallCard(this.name).then((card) => {
+			if (card == null) {
+				// Remove the widget if card not found
+				span.style.display = "none";
+				return;
+			}
+
+			const manaCost = card.mana_cost || card.card_faces?.[0]?.mana_cost || "";
+			if (manaCost) {
+				const costSpan = document.createElement("span");
+				costSpan.className = "mtg-deck-cost";
+				costSpan.style.display = "inline-flex";
+				costSpan.style.alignItems = "center";
+				costSpan.style.gap = "1px";
+				costSpan.innerHTML = parseManaSymbols(manaCost);
+				span.appendChild(costSpan);
+			} else {
+				// No mana cost, hide the widget
+				span.style.display = "none";
+			}
+		}).catch(() => {
+			// On error, hide the widget
+			span.style.display = "none";
+		});
+
+		return span;
+	}
+
+	ignoreEvent(): boolean {
+		return true; // Ignore all events - cursor will skip over this
+	}
+}
+
 export class CardWidget extends WidgetType {
 	constructor(
 		public id: string,
