@@ -37,7 +37,7 @@ export class MTGCardLinksSettingsTab extends PluginSettingTab {
 
 		containerEl.empty();
 
-		containerEl.createEl("h2", { text: "MTG Card Links." });
+		containerEl.createEl("h2", { text: "Scryfall Card Links" });
 
 		new Setting(containerEl)
 			.setName("Link website")

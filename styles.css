@@ -34,18 +34,10 @@ If your plugin does not need CSS, delete this file.
   visibility: hidden;
 }
 
-/* Deck view styles */
-.mtg-deck-view {
-  font-family: var(--font-text);
-  font-size: var(--font-text-size);
-  line-height: var(--line-height-normal);
-  max-width: none !important;
-  width: 100%;
-}
+/* Deck view styles - uses default Obsidian text styling */
 
 .mtg-deck-row {
   display: inline;
-  line-height: var(--line-height-normal);
 }
 
 .mtg-deck-row::after {
@@ -54,9 +46,8 @@ If your plugin does not need CSS, delete this file.
 }
 
 .mtg-deck-number {
-  color: var(--text-muted);
-  font-weight: 600;
-  margin-right: 4px;
+  color: var(--list-marker-color, var(--text-faint));
+  margin-right: 0.5em;
 }
 
 .mtg-deck-name {
@@ -73,15 +64,15 @@ If your plugin does not need CSS, delete this file.
 .mtg-deck-cost {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   margin: 0 8px;
 }
 
 .mana-icon {
-  width: 1.2em;
-  height: 1.2em;
+  width: 0.9em;
+  height: 0.9em;
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: text-bottom;
 }
 
 .mtg-deck-type {
@@ -99,7 +90,6 @@ If your plugin does not need CSS, delete this file.
   margin-top: 1em;
   margin-bottom: 0.5em;
   font-weight: 600;
-  color: var(--text-normal);
 }
 
 .mtg-deck-type-header:first-child {

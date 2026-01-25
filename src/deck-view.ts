@@ -58,16 +58,18 @@ function getSimplifiedType(typeLine: string): string {
 	if (!typeLine) return "";
 
 	const lowerType = typeLine.toLowerCase();
+	const isLegendary = lowerType.includes("legendary");
+	const prefix = isLegendary ? "Legendary " : "";
 
-	// Return just the main card type
-	if (lowerType.includes("creature")) return "Creature";
-	if (lowerType.includes("planeswalker")) return "Planeswalker";
-	if (lowerType.includes("battle")) return "Battle";
-	if (lowerType.includes("artifact")) return "Artifact";
-	if (lowerType.includes("enchantment")) return "Enchantment";
-	if (lowerType.includes("instant")) return "Instant";
-	if (lowerType.includes("sorcery")) return "Sorcery";
-	if (lowerType.includes("land")) return "Land";
+	// Return the main card type with legendary prefix if applicable
+	if (lowerType.includes("creature")) return `${prefix}Creature`;
+	if (lowerType.includes("planeswalker")) return `${prefix}Planeswalker`;
+	if (lowerType.includes("battle")) return `${prefix}Battle`;
+	if (lowerType.includes("artifact")) return `${prefix}Artifact`;
+	if (lowerType.includes("enchantment")) return `${prefix}Enchantment`;
+	if (lowerType.includes("instant")) return `${prefix}Instant`;
+	if (lowerType.includes("sorcery")) return `${prefix}Sorcery`;
+	if (lowerType.includes("land")) return `${prefix}Land`;
 
 	return "";
 }
@@ -175,6 +177,19 @@ export async function renderDeckView(
 	// Combine: commanders first, then regular cards
 	const sortedCardList = [...commanderCards, ...regularCards];
 
+	// Calculate card counts per type for headers
+	const typeCounts = new Map<string, number>();
+	if (sortBy === 'type') {
+		// Count commanders separately
+		if (commanderCards.length > 0) {
+			typeCounts.set('Commander', commanderCards.length);
+		}
+		// Count regular cards by type
+		for (const cardData of regularCards) {
+			typeCounts.set(cardData.cardType, (typeCounts.get(cardData.cardType) || 0) + 1);
+		}
+	}
+
 	// Create container
 	const container = el.createDiv({ cls: "mtg-deck-view" });
 
@@ -185,9 +200,18 @@ export async function renderDeckView(
 
 	for (const { name, card, manaCost, typeLine, cardType, oracleTags, customTag } of sortedCardList) {
 		// Add type header if sorting by type
-		if (sortBy === 'type' && cardType !== currentType) {
-			currentType = cardType;
-			container.createEl("h4", { cls: "mtg-deck-type-header", text: cardType });
+		if (sortBy === 'type') {
+			const headerType = customTag === 'commander' ? 'Commander' : cardType;
+			if (headerType !== currentType) {
+				currentType = headerType;
+				const count = typeCounts.get(headerType) || 0;
+				// Commander header doesn't show count (always 1)
+				const headerText = headerType === 'Commander' ? headerType : `${headerType} (${count})`;
+				container.createEl("h4", {
+					cls: "mtg-deck-type-header",
+					text: headerText
+				});
+			}
 		}
 
 		// Add tag header if sorting by tag
@@ -203,11 +227,11 @@ export async function renderDeckView(
 		const row = container.createDiv({ cls: "mtg-deck-row" });
 		const id = nanoid();
 
-		// Card number (00-99)
+		// Card number (00-99) with period like Obsidian lists
 		const numberStr = cardNumber.toString().padStart(2, '0');
 		row.createEl("span", {
 			cls: "mtg-deck-number",
-			text: `${numberStr} `
+			text: `${numberStr}.`
 		});
 
 		// Card name (clickable/hoverable)
@@ -301,13 +325,15 @@ export async function renderDeckView(
 		const costEl = row.createEl("span", { cls: "mtg-deck-cost" });
 		costEl.innerHTML = parseManaSymbols(manaCost);
 
-		// Simplified type
-		const simplifiedType = getSimplifiedType(typeLine);
-		if (simplifiedType) {
-			row.createEl("span", {
-				cls: "mtg-deck-type",
-				text: simplifiedType
-			});
+		// Simplified type (only show if not sorting by type)
+		if (sortBy !== 'type') {
+			const simplifiedType = getSimplifiedType(typeLine);
+			if (simplifiedType) {
+				row.createEl("span", {
+					cls: "mtg-deck-type",
+					text: simplifiedType
+				});
+			}
 		}
 
 		// Oracle tags - always show all tags

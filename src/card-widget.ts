@@ -126,6 +126,57 @@ export function createPriceString(
 	return priceStrings.filter((s) => s != "").join(settings.currencySeparator);
 }
 
+function parseManaSymbols(manaCost: string): string {
+	if (!manaCost) return "";
+
+	const svgBase = 'https://svgs.scryfall.io/card-symbols/';
+
+	return manaCost
+		.replace(/\{W\}/g, `<img src="${svgBase}W.svg" class="mana-icon" alt="W" title="White">`)
+		.replace(/\{U\}/g, `<img src="${svgBase}U.svg" class="mana-icon" alt="U" title="Blue">`)
+		.replace(/\{B\}/g, `<img src="${svgBase}B.svg" class="mana-icon" alt="B" title="Black">`)
+		.replace(/\{R\}/g, `<img src="${svgBase}R.svg" class="mana-icon" alt="R" title="Red">`)
+		.replace(/\{G\}/g, `<img src="${svgBase}G.svg" class="mana-icon" alt="G" title="Green">`)
+		.replace(/\{C\}/g, `<img src="${svgBase}C.svg" class="mana-icon" alt="C" title="Colorless">`)
+		.replace(/\{(\d+)\}/g, `<img src="${svgBase}$1.svg" class="mana-icon" alt="$1" title="$1">`)
+		.replace(/\{X\}/g, `<img src="${svgBase}X.svg" class="mana-icon" alt="X" title="X">`)
+		.replace(/\{T\}/g, `<img src="${svgBase}T.svg" class="mana-icon" alt="T" title="Tap">`)
+		.replace(/\{W\/U\}/g, `<img src="${svgBase}WU.svg" class="mana-icon" alt="W/U" title="White/Blue">`)
+		.replace(/\{W\/B\}/g, `<img src="${svgBase}WB.svg" class="mana-icon" alt="W/B" title="White/Black">`)
+		.replace(/\{U\/B\}/g, `<img src="${svgBase}UB.svg" class="mana-icon" alt="U/B" title="Blue/Black">`)
+		.replace(/\{U\/R\}/g, `<img src="${svgBase}UR.svg" class="mana-icon" alt="U/R" title="Blue/Red">`)
+		.replace(/\{B\/R\}/g, `<img src="${svgBase}BR.svg" class="mana-icon" alt="B/R" title="Black/Red">`)
+		.replace(/\{B\/G\}/g, `<img src="${svgBase}BG.svg" class="mana-icon" alt="B/G" title="Black/Green">`)
+		.replace(/\{R\/G\}/g, `<img src="${svgBase}RG.svg" class="mana-icon" alt="R/G" title="Red/Green">`)
+		.replace(/\{R\/W\}/g, `<img src="${svgBase}RW.svg" class="mana-icon" alt="R/W" title="Red/White">`)
+		.replace(/\{G\/W\}/g, `<img src="${svgBase}GW.svg" class="mana-icon" alt="G/W" title="Green/White">`)
+		.replace(/\{G\/U\}/g, `<img src="${svgBase}GU.svg" class="mana-icon" alt="G/U" title="Green/Blue">`)
+		.replace(/\{2\/W\}/g, `<img src="${svgBase}2W.svg" class="mana-icon" alt="2/W" title="2/White">`)
+		.replace(/\{2\/U\}/g, `<img src="${svgBase}2U.svg" class="mana-icon" alt="2/U" title="2/Blue">`)
+		.replace(/\{2\/B\}/g, `<img src="${svgBase}2B.svg" class="mana-icon" alt="2/B" title="2/Black">`)
+		.replace(/\{2\/R\}/g, `<img src="${svgBase}2R.svg" class="mana-icon" alt="2/R" title="2/Red">`)
+		.replace(/\{2\/G\}/g, `<img src="${svgBase}2G.svg" class="mana-icon" alt="2/G" title="2/Green">`);
+}
+
+function getSimplifiedType(typeLine: string): string {
+	if (!typeLine) return "";
+
+	const lowerType = typeLine.toLowerCase();
+	const isLegendary = lowerType.includes("legendary");
+	const prefix = isLegendary ? "Legendary " : "";
+
+	if (lowerType.includes("creature")) return `${prefix}Creature`;
+	if (lowerType.includes("planeswalker")) return `${prefix}Planeswalker`;
+	if (lowerType.includes("battle")) return `${prefix}Battle`;
+	if (lowerType.includes("artifact")) return `${prefix}Artifact`;
+	if (lowerType.includes("enchantment")) return `${prefix}Enchantment`;
+	if (lowerType.includes("instant")) return `${prefix}Instant`;
+	if (lowerType.includes("sorcery")) return `${prefix}Sorcery`;
+	if (lowerType.includes("land")) return `${prefix}Land`;
+
+	return "";
+}
+
 export class CardWidget extends WidgetType {
 	constructor(
 		public id: string,
@@ -145,9 +196,31 @@ export class CardWidget extends WidgetType {
 			this.settings.showPrices
 		);
 
+		const span = document.createElement("span");
+		span.className = "mtg-card-inline";
+
 		getScryfallCard(this.name).then((card) => {
 			if (card == null) {
 				return;
+			}
+
+			// Add mana cost inline
+			const manaCost = card.mana_cost || card.card_faces?.[0]?.mana_cost || "";
+			if (manaCost) {
+				const costSpan = document.createElement("span");
+				costSpan.className = "mtg-deck-cost";
+				costSpan.innerHTML = parseManaSymbols(manaCost);
+				span.appendChild(costSpan);
+			}
+
+			// Add card type inline
+			const typeLine = card.type_line || card.card_faces?.[0]?.type_line || "";
+			const simplifiedType = getSimplifiedType(typeLine);
+			if (simplifiedType) {
+				const typeSpan = document.createElement("span");
+				typeSpan.className = "mtg-deck-type";
+				typeSpan.textContent = simplifiedType;
+				span.appendChild(typeSpan);
 			}
 
 			let widthDivider = 1;
@@ -183,10 +256,6 @@ export class CardWidget extends WidgetType {
 				width = (448 * this.settings.imageSize) / widthDivider;
 				height = (448 * (3.5 / 2.5) * this.settings.imageSize) / widthDivider;
 
-				// if (hover.width != width) {
-				// 	hover.width = width;
-				// }
-
 				const rect = view.dom.getBoundingClientRect();
 
 				const elements = [cardFront, cardBack, cardPrice].filter(
@@ -221,10 +290,9 @@ export class CardWidget extends WidgetType {
 				view.dom.removeEventListener("mousemove", onMouseMove);
 		});
 
-		const span = document.createElement("span");
+		// Append hover elements to the span
 		span.appendChild(cardFront.element);
 		span.appendChild(cardBack.element);
-
 		if (cardPrice) {
 			span.appendChild(cardPrice.element);
 		}
