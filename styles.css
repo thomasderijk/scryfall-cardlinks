@@ -101,6 +101,17 @@ If your plugin does not need CSS, delete this file.
   display: block;
 }
 
+.mtg-deck-comment {
+  color: var(--text-faint);
+  margin-left: 8px;
+  font-style: italic;
+}
+
+.mtg-deck-category-header {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 0.5em;
+}
+
 /* Inline card info widget */
 .mtg-card-info {
   display: inline-flex;

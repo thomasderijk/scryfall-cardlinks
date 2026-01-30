@@ -82,6 +82,8 @@ type CardData = {
 	cardType: string;
 	oracleTags: string[];
 	customTag?: string;
+	comment?: string;
+	category?: string;
 };
 
 export async function renderDeckView(
@@ -107,22 +109,35 @@ export async function renderDeckView(
 		}
 	}
 
-	const cardText = lines.join('\n');
-	// Updated regex to capture optional custom tag: [CardName]=tag
-	const cardNameRegex = /\[([^\]]+)\](?:=([a-zA-Z0-9_-]+))?/g;
-	const matches = [...cardText.matchAll(cardNameRegex)];
-
-	if (matches.length === 0) {
-		el.createEl("p", { text: "No cards found. Use [Card Name] format." });
-		return;
-	}
+	// Parse lines, detecting custom categories (e.g. "sideboard:", "considering:")
+	const cardNameRegex = /\[([^\]]+)\](?:=([a-zA-Z0-9_-]+))?/;
+	let currentCategory: string | undefined = undefined;
 
 	// Fetch all cards
 	const cardDataList: CardData[] = [];
 
-	for (const match of matches) {
+	for (const line of lines) {
+		const trimmed = line.trim();
+		if (!trimmed) continue;
+
+		// Check for category header: a single word followed by colon (e.g. "sideboard:")
+		const categoryMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9_-]*):$/);
+		if (categoryMatch) {
+			currentCategory = categoryMatch[1].charAt(0).toUpperCase() + categoryMatch[1].slice(1).toLowerCase();
+			continue;
+		}
+
+		const match = trimmed.match(cardNameRegex);
+		if (!match) continue;
+
 		const cardName = match[1];
-		const customTag = match[2]; // Capture custom tag like "commander"
+		const customTag = match[2];
+
+		// Extract comment: any text after the card link (and optional =tag)
+		const fullMatchEnd = trimmed.indexOf(match[0]) + match[0].length;
+		const afterMatch = trimmed.substring(fullMatchEnd).trim();
+		const comment = afterMatch || undefined;
+
 		const card = await getScryfallCard(cardName.toLowerCase());
 
 		if (!card) {
@@ -133,13 +148,9 @@ export async function renderDeckView(
 			continue;
 		}
 
-		// Get card data (handle double-faced cards)
 		const manaCost = card.mana_cost || card.card_faces?.[0]?.mana_cost || "";
 		const typeLine = card.type_line || card.card_faces?.[0]?.type_line || "";
 		const cardType = getCardType(typeLine);
-
-		// Oracle tags - Tagger API is not publicly available (returns 404)
-		// TODO: Find alternative API for card tags
 		const oracleTags: string[] = [];
 
 		cardDataList.push({
@@ -149,13 +160,32 @@ export async function renderDeckView(
 			typeLine,
 			cardType,
 			oracleTags,
-			customTag
+			customTag,
+			comment,
+			category: currentCategory
 		});
 	}
 
-	// Separate commander cards from regular cards
-	const commanderCards = cardDataList.filter(c => c.customTag === 'commander');
-	const regularCards = cardDataList.filter(c => c.customTag !== 'commander');
+	if (cardDataList.length === 0) {
+		el.createEl("p", { text: "No cards found. Use [Card Name] format." });
+		return;
+	}
+
+	// Separate cards: main deck (no category), commanders, and custom categories
+	const mainCards = cardDataList.filter(c => !c.category);
+	const commanderCards = mainCards.filter(c => c.customTag === 'commander');
+	const regularCards = mainCards.filter(c => c.customTag !== 'commander');
+
+	// Collect custom category cards (sideboard, considering, etc.)
+	const categoryCards = new Map<string, CardData[]>();
+	for (const cardData of cardDataList) {
+		if (cardData.category) {
+			if (!categoryCards.has(cardData.category)) {
+				categoryCards.set(cardData.category, []);
+			}
+			categoryCards.get(cardData.category)!.push(cardData);
+		}
+	}
 
 	// Sort regular cards if requested
 	if (sortBy === 'type') {
@@ -166,9 +196,7 @@ export async function renderDeckView(
 			return aIndex - bIndex;
 		});
 	} else if (sortBy === 'tag') {
-		// Sort by grouping cards with same tags together
 		regularCards.sort((a, b) => {
-			// Group by primary tag (first tag)
 			const aTag = a.oracleTags[0] || 'zzz-no-tag';
 			const bTag = b.oracleTags[0] || 'zzz-no-tag';
 			return aTag.localeCompare(bTag);
@@ -178,14 +206,12 @@ export async function renderDeckView(
 	// Combine: commanders first, then regular cards
 	const sortedCardList = [...commanderCards, ...regularCards];
 
-	// Calculate card counts per type for headers
+	// Calculate card counts per type for headers (only main deck cards)
 	const typeCounts = new Map<string, number>();
 	if (sortBy === 'type') {
-		// Count commanders separately
 		if (commanderCards.length > 0) {
 			typeCounts.set('Commander', commanderCards.length);
 		}
-		// Count regular cards by type
 		for (const cardData of regularCards) {
 			typeCounts.set(cardData.cardType, (typeCounts.get(cardData.cardType) || 0) + 1);
 		}
@@ -194,46 +220,23 @@ export async function renderDeckView(
 	// Create container
 	const container = el.createDiv({ cls: "mtg-deck-view" });
 
-	// Render cards with numbering
-	let currentType = '';
-	let currentTag = '';
-	let cardNumber = 0;
-
-	for (const { name, card, manaCost, typeLine, cardType, oracleTags, customTag } of sortedCardList) {
-		// Add type header if sorting by type
-		if (sortBy === 'type') {
-			const headerType = customTag === 'commander' ? 'Commander' : cardType;
-			if (headerType !== currentType) {
-				currentType = headerType;
-				const count = typeCounts.get(headerType) || 0;
-				// Commander header doesn't show count (always 1)
-				const headerText = headerType === 'Commander' ? headerType : `${headerType} (${count})`;
-				container.createEl("h4", {
-					cls: "mtg-deck-type-header",
-					text: headerText
-				});
-			}
-		}
-
-		// Add tag header if sorting by tag
-		if (sortBy === 'tag') {
-			const primaryTag = oracleTags[0] || 'No tags';
-			if (primaryTag !== currentTag) {
-				currentTag = primaryTag;
-				container.createEl("h4", { cls: "mtg-deck-type-header", text: primaryTag });
-			}
-		}
-
-		// Create row
+	// Helper to render a single card row
+	const renderCardRow = (
+		cardData: CardData,
+		cardNumber: number | null
+	) => {
+		const { name, card, manaCost, typeLine, cardType, oracleTags, customTag, comment } = cardData;
 		const row = container.createDiv({ cls: "mtg-deck-row" });
 		const id = nanoid();
 
-		// Card number (00-99) with period like Obsidian lists
-		const numberStr = cardNumber.toString().padStart(2, '0');
-		row.createEl("span", {
-			cls: "mtg-deck-number",
-			text: `${numberStr}.`
-		});
+		// Card number (null = unnumbered for custom categories)
+		if (cardNumber !== null) {
+			const numberStr = cardNumber.toString().padStart(2, '0');
+			row.createEl("span", {
+				cls: "mtg-deck-number",
+				text: `${numberStr}.`
+			});
+		}
 
 		// Card name (clickable/hoverable)
 		const nameEl = row.createEl("a", {
@@ -245,8 +248,6 @@ export async function renderDeckView(
 			}
 		});
 
-		cardNumber++;
-
 		// Setup hover functionality
 		const width = 448 * settings.imageSize;
 		const height = (448 * (3.5 / 2.5)) * settings.imageSize;
@@ -257,14 +258,12 @@ export async function renderDeckView(
 			settings.showPrices
 		);
 
-		// Add hover elements to document
 		document.body.appendChild(cardFront.element);
 		document.body.appendChild(cardBack.element);
 		if (cardPrice) {
 			document.body.appendChild(cardPrice.element);
 		}
 
-		// Load card images
 		let widthDivider = 1;
 		const images = [];
 		if (card.image_uris) {
@@ -278,20 +277,14 @@ export async function renderDeckView(
 		cardFront.element.src = images[0] ?? "";
 		cardBack.element.src = images[1] ?? "";
 
-		// Setup mouse events for hover
 		const onMouseMove = (e: MouseEvent) => {
-			const finalWidth = (448 * settings.imageSize) / widthDivider;
-			const finalHeight = (448 * (3.5 / 2.5) * settings.imageSize) / widthDivider;
-
 			const elements: Array<{ element: HTMLElement; x: number; y: number }> = [
 				{ element: cardFront.element, x: cardFront.x, y: cardFront.y },
 				{ element: cardBack.element, x: cardBack.x, y: cardBack.y },
 			];
-
 			if (cardPrice) {
 				elements.push({ element: cardPrice.element, x: cardPrice.x, y: cardPrice.y });
 			}
-
 			for (const { element, x, y } of elements) {
 				element.style.left = e.clientX + x + "px";
 				element.style.top = e.clientY + y + "px";
@@ -315,7 +308,6 @@ export async function renderDeckView(
 
 		nameEl.addEventListener("mousemove", onMouseMove);
 
-		// Click to open Scryfall
 		nameEl.addEventListener("click", (e) => {
 			e.preventDefault();
 			const url = linkSites[settings.linkSite](card) ?? card.scryfall_uri;
@@ -337,13 +329,68 @@ export async function renderDeckView(
 			}
 		}
 
-		// Oracle tags - always show all tags
+		// Oracle tags
 		if (oracleTags.length > 0) {
 			const tagText = oracleTags.map(t => `[${t}]`).join(' ');
 			row.createEl("span", {
 				cls: "mtg-deck-tag",
 				text: tagText
 			});
+		}
+
+		// Comment/notes
+		if (comment) {
+			row.createEl("span", {
+				cls: "mtg-deck-comment",
+				text: comment
+			});
+		}
+	};
+
+	// Render main deck cards with numbering
+	let currentType = '';
+	let currentTag = '';
+	let cardNumber = 0;
+
+	for (const cardData of sortedCardList) {
+		const { cardType, oracleTags, customTag } = cardData;
+
+		// Add type header if sorting by type
+		if (sortBy === 'type') {
+			const headerType = customTag === 'commander' ? 'Commander' : cardType;
+			if (headerType !== currentType) {
+				currentType = headerType;
+				const count = typeCounts.get(headerType) || 0;
+				const headerText = headerType === 'Commander' ? headerType : `${headerType} (${count})`;
+				container.createEl("h4", {
+					cls: "mtg-deck-type-header",
+					text: headerText
+				});
+			}
+		}
+
+		// Add tag header if sorting by tag
+		if (sortBy === 'tag') {
+			const primaryTag = oracleTags[0] || 'No tags';
+			if (primaryTag !== currentTag) {
+				currentTag = primaryTag;
+				container.createEl("h4", { cls: "mtg-deck-type-header", text: primaryTag });
+			}
+		}
+
+		renderCardRow(cardData, cardNumber);
+		cardNumber++;
+	}
+
+	// Render custom categories at the bottom (sideboard, considering, etc.)
+	for (const [categoryName, cards] of categoryCards) {
+		container.createEl("h4", {
+			cls: "mtg-deck-type-header mtg-deck-category-header",
+			text: categoryName
+		});
+
+		for (const cardData of cards) {
+			renderCardRow(cardData, null);
 		}
 	}
 }
